@@ -1,0 +1,101 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  ipad:
+    name: iPad app (.ipa, unsigned)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: ipad
+        run: xcodegen generate
+
+      - name: Build
+        working-directory: ipad
+        run: |
+          set -o pipefail
+          xcodebuild -project iPadMonitor.xcodeproj -scheme iPadMonitor \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build | grep -E "error|warning: |BUILD" || true
+          test -d build/Build/Products/Release-iphoneos/iPadMonitor.app
+
+      - name: Package .ipa
+        working-directory: ipad
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/iPadMonitor.app Payload/
+          zip -qry iPadMonitor.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iPadMonitor-ipa
+          path: ipad/iPadMonitor.ipa
+
+  windows:
+    name: Windows app (${{ matrix.rid }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - rid: win-x64
+            ffmpeg: ffmpeg-master-latest-win64-gpl
+          - rid: win-arm64
+            ffmpeg: ffmpeg-master-latest-winarm64-gpl
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Publish
+        run: dotnet publish windows/IpadMonitorHost/IpadMonitorHost.csproj -c Release -r ${{ matrix.rid }} -o out
+
+      - name: Add ffmpeg
+        run: |
+          curl -sSL -o ffmpeg.zip "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/${{ matrix.ffmpeg }}.zip"
+          unzip -q ffmpeg.zip
+          cp "${{ matrix.ffmpeg }}/bin/ffmpeg.exe" out/
+          cp "${{ matrix.ffmpeg }}/LICENSE.txt" out/FFMPEG-LICENSE.txt || true
+          rm -f out/*.pdb
+
+      - name: Zip
+        run: cd out && zip -qr "../IpadMonitorHost-${{ matrix.rid }}.zip" .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IpadMonitorHost-${{ matrix.rid }}
+          path: IpadMonitorHost-${{ matrix.rid }}.zip
+
+  release:
+    name: Publish "latest" release
+    needs: [ipad, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --cleanup-tag -y --repo "${{ github.repository }}" || true
+          gh release create latest dist/* --repo "${{ github.repository }}" \
+            --target "${{ github.sha }}" --title "Nejnovější verze" \
+            --notes "Automaticky sestaveno z ${{ github.sha }}. Návod je v README."

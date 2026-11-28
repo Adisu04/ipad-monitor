@@ -1,0 +1,7 @@
+ipad/build/
+ipad/Payload/
+ipad/*.ipa
+ipad/*.xcodeproj/
+windows/**/bin/
+windows/**/obj/
+out/
