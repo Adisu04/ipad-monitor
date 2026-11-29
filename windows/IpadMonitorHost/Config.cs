@@ -14,6 +14,10 @@ sealed class Config
     /// <summary>Which display to send. -1 = automatic (the non-primary one).</summary>
     public int Adapter { get; set; } = -1;
     public int Output { get; set; } = -1;
+    /// <summary>When Windows shows only the laptop screen, switch to "Extend" on start.</summary>
+    public bool AutoExtend { get; set; } = true;
+    /// <summary>After an automatic switch, go back to "Show only on 1" when the program closes.</summary>
+    public bool RestoreOnExit { get; set; } = true;
     /// <summary>Allow controlling the PC by touching the iPad.</summary>
     public bool TouchInput { get; set; } = true;
 

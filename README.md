@@ -60,6 +60,8 @@ Ovládání dotykem:
 | `Encoder` | (auto) | `nvenc`, `amf`, `qsv`, `mf`, `x264` |
 | `Adapter`, `Output` | -1 | který monitor posílat (-1 = automaticky ten, který není hlavní) |
 | `TouchInput` | true | ovládání PC dotykem z iPadu |
+| `AutoExtend` | true | při spuštění přepne Windows z „Zobrazit pouze na 1“ na „Rozšířit“ |
+| `RestoreOnExit` | true | po zavření programu vrátí „Zobrazit pouze na 1“ (jen když přepnul program) |
 
 Volby příkazové řádky: `--fps 30`, `--bitrate 40`, `--encoder x264`, `--redetect`, `--ip 192.168.x.x` (přes Wi-Fi místo kabelu, adresa se ukáže na iPadu).
 

@@ -35,8 +35,27 @@ static class Program
             }
         }
 
-        // 1) Find the display to send.
+        // 1) Find the display to send. If Windows shows only the laptop screen, switch to "Extend".
         var monitors = Monitors.List();
+        if (config.AutoExtend && Monitors.PickDefault(monitors) == null)
+        {
+            Console.WriteLine("Přepínám Windows na „Rozšířit tyto displeje“…");
+            if (DisplayTopology.Extend())
+            {
+                for (int i = 0; i < 20 && Monitors.PickDefault(monitors) == null; i++)
+                {
+                    Thread.Sleep(250);
+                    monitors = Monitors.List();
+                }
+                if (Monitors.PickDefault(monitors) != null && config.RestoreOnExit)
+                {
+                    DisplayTopology.OnExit(() => DisplayTopology.LaptopScreenOnly());
+                    Console.WriteLine("Po zavření programu se vrátí „Zobrazit pouze na 1“.");
+                }
+            }
+            else Console.WriteLine("Přepnutí se nepovedlo, stiskněte Win + P › Rozšířit.");
+            Console.WriteLine();
+        }
         Console.WriteLine("Nalezené monitory:");
         foreach (var m in monitors) Console.WriteLine("  " + m);
         MonitorInfo? target = monitors.FirstOrDefault(m => m.Adapter == config.Adapter && m.Output == config.Output)
