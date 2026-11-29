@@ -8,6 +8,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <InvariantGlobalization>true</InvariantGlobalization>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>app.ico</ApplicationIcon>
     <AssemblyName>IpadMonitorHost</AssemblyName>
     <RootNamespace>IpadMonitorHost</RootNamespace>
     <SelfContained>true</SelfContained>

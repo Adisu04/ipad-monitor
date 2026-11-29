@@ -19,6 +19,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: cz.local.ipadmonitor
         PRODUCT_NAME: iPadMonitor
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     info:
       path: iPadMonitor/Info.plist
       properties:
