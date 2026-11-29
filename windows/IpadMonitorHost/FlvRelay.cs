@@ -81,10 +81,10 @@ sealed class FlvRelay
     void PrintStats(long acked)
     {
         double secs = statClock.Elapsed.TotalSeconds;
-        if (secs < 10) return;
+        if (secs < 2) return;
         double mbps = bytesSent * 8 / secs / 1e6;
-        string lag = acked >= 0 ? $", čeká na zobrazení {Math.Max(0, framesSent - acked)} sn." : ", iPad nepotvrzuje snímky (stará verze aplikace?)";
-        Console.WriteLine($"  [{DateTime.Now:HH:mm:ss}] {mbps:0.0} Mbit/s, {statFrames / secs:0} fps odesláno, zahozeno {framesDropped}{lag}");
+        string lag = acked >= 0 ? $" · ve frontě {Math.Max(0, framesSent - acked)}" : " · aplikace v iPadu je stará, aktualizujte ji";
+        Log.Statistics($"{mbps:0.0} Mbit/s · {statFrames / secs:0} snímků/s · zahozeno {framesDropped}{lag}");
         bytesSent = 0; statFrames = 0; framesDropped = 0;
         statClock.Restart();
     }

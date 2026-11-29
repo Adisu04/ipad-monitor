@@ -47,7 +47,7 @@ static class Encoder
     {
         foreach (var p in All)
         {
-            Console.Write($"  Zkouším kodér {p.Description}… ");
+            string what = $"Zkouším kodér {p.Description}: ";
             try
             {
                 var psi = new ProcessStartInfo(FfmpegPath(), Arguments(p, m, c, test: true))
@@ -60,14 +60,14 @@ static class Encoder
                 using var proc = Process.Start(psi)!;
                 var errTask = proc.StandardError.ReadToEndAsync();
                 _ = proc.StandardOutput.ReadToEndAsync();
-                if (!proc.WaitForExit(15000)) { proc.Kill(true); Console.WriteLine("nereaguje"); continue; }
-                if (proc.ExitCode == 0) { Console.WriteLine("OK"); return p; }
+                if (!proc.WaitForExit(15000)) { proc.Kill(true); Log.Write(what + "nereaguje"); continue; }
+                if (proc.ExitCode == 0) { Log.Write(what + "OK"); return p; }
                 string err = errTask.Result.Trim();
-                Console.WriteLine("nefunguje" + (err.Length > 0 ? $" ({FirstLine(err)})" : ""));
+                Log.Write(what + "nefunguje" + (err.Length > 0 ? $" ({FirstLine(err)})" : ""));
             }
             catch (Exception e)
             {
-                Console.WriteLine($"chyba: {e.Message}");
+                Log.Write(what + $"chyba: {e.Message}");
                 if (e is System.ComponentModel.Win32Exception) return null; // ffmpeg missing
             }
         }

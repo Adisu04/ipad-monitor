@@ -33,7 +33,7 @@ sealed class Config
         }
         catch (Exception e)
         {
-            Console.WriteLine($"config.json nejde načíst ({e.Message}), používám výchozí nastavení.");
+            Log.Write($"config.json nejde načíst ({e.Message}), používám výchozí nastavení.");
         }
         return new Config();
     }

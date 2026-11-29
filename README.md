@@ -43,7 +43,7 @@ Bez obnovování by to šlo jen s placeným Apple Developer účtem (99 $ ročn�
 ## 3. Používání
 
 1. Připojte iPad kabelem a odemkněte ho. Při prvním připojení potvrďte „Důvěřovat tomuto počítači“.
-2. Na laptopu spusťte `IpadMonitorHost.exe`. Při prvním spuštění sám vybere nejrychlejší kodér (NVIDIA / AMD / Intel / Windows / software) a uloží ho do `config.json`.
+2. Na laptopu spusťte `IpadMonitorHost.exe`. Otevře se malé okno se stavem a nastavením (snímky za sekundu, ostrost, ovládání dotykem). Při prvním spuštění sám vybere nejrychlejší kodér (NVIDIA / AMD / Intel / Windows / software) a uloží ho do `config.json`. Minimalizací se okno schová k hodinám a program běží dál.
 3. Na iPadu otevřete aplikaci **Monitor**. Obraz naskočí během chvilky.
 
 Ovládání dotykem:
