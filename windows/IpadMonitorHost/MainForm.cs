@@ -44,7 +44,6 @@ sealed class MainForm : Form
         AutoScaleMode = AutoScaleMode.Dpi;
         Font = new Font("Segoe UI", 9f);
         try { Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!); } catch { }
-        ClientSize = new Size(460, 300);
 
         BuildLayout();
         LoadSettings();
@@ -71,28 +70,79 @@ sealed class MainForm : Form
 
     void BuildLayout()
     {
-        int x = 16, w = ClientSize.Width - 32;
-        statusDot.Location = new Point(x - 2, 10);
-        statusText.SetBounds(x + 28, 16, w - 28, 24);
-        infoText.SetBounds(x, 48, w, 18);
-        statsText.SetBounds(x, 68, w, 18);
+        // Everything is stacked by layout panels, so nothing overlaps at any display scaling.
+        AutoSize = true;
+        AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        Padding = new Padding(12);
 
-        var group = new GroupBox { Text = "Nastavení", Bounds = new Rectangle(x, 94, w, 148) };
-        var fpsLabel = new Label { Text = "Snímků za sekundu:", AutoSize = true, Location = new Point(12, 26) };
-        fpsBox.Location = new Point(150, 22);
-        fpsBox.Items.AddRange(new object[] { "30", "60" });
-        var brLabel = new Label { Text = "Ostrost (Mbit/s):", AutoSize = true, Location = new Point(12, 58) };
-        bitrateBar.Location = new Point(144, 52);
-        bitrateLabel.Location = new Point(350, 58);
-        touchBox.Location = new Point(12, 92);
-        extendBox.Location = new Point(12, 116);
-        group.Controls.AddRange(new Control[] { fpsLabel, fpsBox, brLabel, bitrateBar, bitrateLabel, touchBox, extendBox });
+        var root = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill };
 
-        startStop.Location = new Point(x, 254);
-        showLog.Location = new Point(x + w - showLog.Width, 254);
-        logBox.SetBounds(x, 296, w, 150);
+        var statusRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 0, 0, 4) };
+        statusDot.Margin = new Padding(0, 0, 4, 0);
+        statusText.AutoSize = true;
+        statusText.MaximumSize = new Size(400, 0);
+        statusText.Margin = new Padding(0, 8, 0, 0);
+        statusRow.Controls.AddRange(new Control[] { statusDot, statusText });
 
-        Controls.AddRange(new Control[] { statusDot, statusText, infoText, statsText, group, startStop, showLog, logBox });
+        foreach (var l in new[] { infoText, statsText })
+        {
+            l.AutoSize = true;
+            l.MaximumSize = new Size(430, 0);
+            l.Margin = new Padding(2, 2, 0, 2);
+            l.MinimumSize = new Size(0, 18);
+        }
+
+        var group = new GroupBox { Text = "Nastavení", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(10, 6, 10, 8), Margin = new Padding(0, 10, 0, 10), Dock = DockStyle.Fill };
+        var grid = new TableLayoutPanel { ColumnCount = 3, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill };
+        grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+
+        var fpsLabel = new Label { Text = "Snímků za sekundu:", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 6, 10, 6) };
+        fpsBox.Anchor = AnchorStyles.Left;
+        var brLabel = new Label { Text = "Ostrost:", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 6, 10, 6) };
+        bitrateBar.AutoSize = true;
+        bitrateBar.Anchor = AnchorStyles.Left;
+        bitrateLabel.Anchor = AnchorStyles.Left;
+        bitrateLabel.Margin = new Padding(6, 0, 0, 0);
+        touchBox.Margin = new Padding(0, 6, 0, 2);
+        extendBox.Margin = new Padding(0, 2, 0, 2);
+
+        grid.Controls.Add(fpsLabel, 0, 0);
+        grid.Controls.Add(fpsBox, 1, 0);
+        grid.Controls.Add(brLabel, 0, 1);
+        grid.Controls.Add(bitrateBar, 1, 1);
+        grid.Controls.Add(bitrateLabel, 2, 1);
+        grid.Controls.Add(touchBox, 0, 2);
+        grid.SetColumnSpan(touchBox, 3);
+        grid.Controls.Add(extendBox, 0, 3);
+        grid.SetColumnSpan(extendBox, 3);
+        group.Controls.Add(grid);
+
+        var buttons = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0) };
+        buttons.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+        buttons.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+        startStop.AutoSize = true;
+        showLog.AutoSize = true;
+        startStop.Anchor = AnchorStyles.Left;
+        showLog.Anchor = AnchorStyles.Right;
+        buttons.Controls.Add(startStop, 0, 0);
+        buttons.Controls.Add(showLog, 1, 0);
+
+        logBox.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+        logBox.Size = new Size(440, 160);
+        logBox.Margin = new Padding(0, 8, 0, 0);
+
+        root.Controls.Add(statusRow);
+        root.Controls.Add(infoText);
+        root.Controls.Add(statsText);
+        root.Controls.Add(group);
+        root.Controls.Add(buttons);
+        root.Controls.Add(logBox);
+        Controls.Add(root);
+
+        // Keep a sensible minimum width even when labels are short.
+        root.MinimumSize = new Size(440, 0);
     }
 
     void LoadSettings()
@@ -136,7 +186,6 @@ sealed class MainForm : Form
     {
         logBox.Visible = !logBox.Visible;
         showLog.Text = logBox.Visible ? "Podrobnosti ▴" : "Podrobnosti ▾";
-        ClientSize = new Size(ClientSize.Width, logBox.Visible ? 460 : 300);
     }
 
     void ShowState(EngineState state, string text)
