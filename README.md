@@ -56,7 +56,7 @@ Ovládání dotykem:
 | Klíč | Výchozí | Význam |
 |---|---|---|
 | `Fps` | 60 | snímky za sekundu (při sekání zkuste 30) |
-| `BitrateMbps` | 25 | ostrost obrazu; po USB jde klidně 40 |
+| `BitrateMbps` | 15 | ostrost obrazu; vyšší = ostřejší, ale víc dat přes kabel |
 | `Encoder` | (auto) | `nvenc`, `amf`, `qsv`, `mf`, `x264` |
 | `Adapter`, `Output` | -1 | který monitor posílat (-1 = automaticky ten, který není hlavní) |
 | `TouchInput` | true | ovládání PC dotykem z iPadu |

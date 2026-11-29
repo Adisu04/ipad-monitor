@@ -8,7 +8,7 @@ sealed class Config
     /// <summary>Frames per second (30 or 60).</summary>
     public int Fps { get; set; } = 60;
     /// <summary>Video bitrate in Mbit/s. Higher = sharper, USB handles 20–40 easily.</summary>
-    public int BitrateMbps { get; set; } = 25;
+    public int BitrateMbps { get; set; } = 15;
     /// <summary>Encoder name (nvenc, amf, qsv, mf, x264). Empty = detect automatically.</summary>
     public string Encoder { get; set; } = "";
     /// <summary>Which display to send. -1 = automatic (the non-primary one).</summary>

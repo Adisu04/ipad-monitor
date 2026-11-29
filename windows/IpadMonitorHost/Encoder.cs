@@ -34,7 +34,7 @@ static class Encoder
         string codec = p.Codec
             .Replace("{br}", br.ToString())
             .Replace("{buf}", (br / Math.Max(1, c.Fps) * 2).ToString())
-            .Replace("{gop}", (c.Fps * 2).ToString());
+            .Replace("{gop}", c.Fps.ToString()); // keyframe every second: quick recovery after dropped frames
         string output = test ? "-frames:v 30 -f null -" : "-flush_packets 1 -muxdelay 0 -flvflags no_duration_filesize -f flv pipe:1";
         return "-hide_banner -loglevel error -nostdin " +
                $"-init_hw_device d3d11va=dda:{m.Adapter} -filter_hw_device dda " +

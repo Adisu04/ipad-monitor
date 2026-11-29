@@ -142,7 +142,7 @@ static class Program
     static void RunSession(Socket socket, MonitorInfo target, Encoder.Profile profile, Config config)
     {
         socket.NoDelay = true;
-        socket.SendBufferSize = 512 * 1024;
+        socket.SendBufferSize = 64 * 1024; // small buffer = less hidden delay
         using var net = new NetworkStream(socket, ownsSocket: false);
 
         var psi = new ProcessStartInfo(Encoder.FfmpegPath(), Encoder.Arguments(profile, target, config, test: false))
@@ -157,6 +157,7 @@ static class Program
         ffmpeg.BeginErrorReadLine();
 
         using var cts = new CancellationTokenSource();
+        var relay = new FlvRelay(ffmpeg.StandardOutput.BaseStream, net, config.Fps);
 
         // iPad → PC: touch messages.
         var inputTask = Task.Run(() =>
@@ -174,7 +175,8 @@ static class Program
                     int off = 0;
                     while (have - off >= 9)
                     {
-                        if (config.TouchInput) mouse.Handle(buf.AsSpan(off, 9));
+                        if (buf[off] == 6) relay.Ack(BitConverter.ToUInt32(buf, off + 1)); // frame shown on iPad
+                        else if (config.TouchInput) mouse.Handle(buf.AsSpan(off, 9));
                         off += 9;
                     }
                     Buffer.BlockCopy(buf, off, buf, 0, have - off);
@@ -188,16 +190,9 @@ static class Program
         // PC → iPad: video.
         var videoTask = Task.Run(() =>
         {
-            var src = ffmpeg.StandardOutput.BaseStream;
-            var buf = new byte[256 * 1024];
             try
             {
-                while (!cts.IsCancellationRequested)
-                {
-                    int n = src.Read(buf, 0, buf.Length);
-                    if (n <= 0) break;
-                    net.Write(buf, 0, n);
-                }
+                relay.Run(cts.Token);
             }
             catch { /* iPad gone */ }
             cts.Cancel();
