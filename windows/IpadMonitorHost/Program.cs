@@ -70,7 +70,7 @@ static class Program
         if (ip == null && !Usbmux.ServiceAvailable())
         {
             Console.WriteLine("Nevidím službu Apple Mobile Device Service.");
-            Console.WriteLine("Nainstalujte z Microsoft Storu aplikaci „Apple Devices“ (nebo iTunes) a program spusťte znovu.");
+            Console.WriteLine("Nainstalujte iTunes z webu Applu (apple.com/itunes/download/win64), ne z Microsoft Storu, restartujte PC a program spusťte znovu.");
             Pause();
             return 1;
         }

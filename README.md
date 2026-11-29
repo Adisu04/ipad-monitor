@@ -15,9 +15,9 @@ Windows                                              iPad
 
 ## 1. Jednorázová příprava na laptopu
 
-1. Z Microsoft Storu nainstalujte **Apple Devices** (zdarma). Přidá ovladač, přes který program mluví s iPadem po kabelu. Místo toho funguje i iTunes.
-2. Nainstalujte **[Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver/releases)** (instalátor „Virtual Display Driver Control“). Přidá do Windows další monitor.
-   - V jeho nastavení zvolte rozlišení **2360 × 1640** (nativní rozlišení iPadu Air 11"). Když ho v seznamu nenajdete, přidejte ho jako vlastní rozlišení.
+1. Nainstalujte **iTunes a iCloud z webu Applu** ([iTunes 64bit](https://www.apple.com/itunes/download/win64)), ne z Microsoft Storu. Přidají ovladač pro iPad přes kabel a potřebuje je i Sideloadly. Verze ze Storu (včetně Apple Devices) nejdřív odinstalujte.
+2. Nainstalujte **[Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver/releases)**: stáhněte `VDD.Control.25.7.23.zip`, rozbalte, spusťte VDD Control a klikněte na Install. Přidá do Windows další monitor.
+   - Do `C:\VirtualDisplayDriver\vdd_settings.xml` přidejte pod `<resolutions>` rozlišení **2360 × 1640** @ 60 a restartujte PC.
    - V Nastavení › Systém › Obrazovka zvolte **Rozšířit tyto displeje** a monitor přesuňte tam, kde iPad fyzicky leží. Měřítko nastavte třeba na 200 %, aby text nebyl drobný.
 3. V [Releases](../../releases/latest) stáhněte `IpadMonitorHost-win-x64.zip` (pro Intel/AMD) nebo `IpadMonitorHost-win-arm64.zip` (pro Snapdragon) a rozbalte ho do libovolné složky.
 
@@ -65,7 +65,7 @@ Volby příkazové řádky: `--fps 30`, `--bitrate 40`, `--encoder x264`, `--red
 
 ## Řešení potíží
 
-- **„Nevidím službu Apple Mobile Device Service“:** nainstalujte Apple Devices nebo iTunes.
+- **„Nevidím službu Apple Mobile Device Service“:** nainstalujte iTunes z webu Applu.
 - **„Čekám na iPad na USB kabelu“:** odemkněte iPad, potvrďte důvěru, zkuste jiný kabel nebo port.
 - **„Otevřete na něm aplikaci Monitor“:** aplikace musí být na iPadu otevřená v popředí.
 - **„Nenašel jsem žádný druhý monitor“:** zkontrolujte Virtual Display Driver a režim „Rozšířit“.
