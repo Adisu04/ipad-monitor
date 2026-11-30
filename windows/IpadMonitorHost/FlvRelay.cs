@@ -14,6 +14,10 @@ sealed class FlvRelay
     readonly Stream target;
     readonly int maxInFlight;
 
+    /// <summary>Freeze: stop sending new frames, the iPad keeps showing the last one.</summary>
+    public static volatile bool Paused;
+    bool wasPaused;
+
     long framesSent;            // video frames written to the iPad
     long framesAcked = -1;      // last frame number the iPad reported; -1 = old app without acks
     bool dropping;
@@ -58,6 +62,14 @@ sealed class FlvRelay
                 continue;
             }
 
+            if (Paused) { wasPaused = true; PrintStats(-2); continue; }
+            if (wasPaused)
+            {
+                // Frames were skipped while frozen: continue only from a full (key) frame.
+                if (!isKey) continue;
+                wasPaused = false;
+            }
+
             long acked = Interlocked.Read(ref framesAcked);
             if (acked >= 0)
             {
@@ -82,6 +94,13 @@ sealed class FlvRelay
     {
         double secs = statClock.Elapsed.TotalSeconds;
         if (secs < 2) return;
+        if (acked == -2)
+        {
+            Log.Statistics("Obraz je zmrazený (0 snímků/s)");
+            bytesSent = 0; statFrames = 0; framesDropped = 0;
+            statClock.Restart();
+            return;
+        }
         double mbps = bytesSent * 8 / secs / 1e6;
         string lag = acked >= 0 ? $" · ve frontě {Math.Max(0, framesSent - acked)}" : " · aplikace v iPadu je stará, aktualizujte ji";
         Log.Statistics($"{mbps:0.0} Mbit/s · {statFrames / secs:0} snímků/s · zahozeno {framesDropped}{lag}");

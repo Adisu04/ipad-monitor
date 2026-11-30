@@ -17,9 +17,18 @@ sealed class MainForm : Form
     readonly System.Windows.Forms.Timer signingTimer = new() { Interval = 60_000 };
     DateTimeOffset? signingExpiry;
 
-    readonly ComboBox fpsBox = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 80 };
-    readonly TrackBar bitrateBar = new() { Minimum = 5, Maximum = 40, TickFrequency = 5, SmallChange = 1, LargeChange = 5, Width = 200 };
-    readonly Label bitrateLabel = new() { AutoSize = true };
+    // Colours taken from the app icon.
+    static readonly Color Bg = Color.FromArgb(24, 32, 56);
+    static readonly Color Beige = Color.FromArgb(232, 228, 215);
+    static readonly Color Dim = Color.FromArgb(150, 160, 185);
+    static readonly Color Track = Color.FromArgb(62, 76, 112);
+    static readonly Color ButtonBg = Color.FromArgb(46, 64, 104);
+    static readonly Color Green = Color.FromArgb(52, 199, 89);
+
+    readonly StepSlider fpsSlider = new() { Values = new[] { 0, 30, 60 }, TickText = v => v == 0 ? "zmrazit" : v.ToString() };
+    readonly StepSlider bitrateSlider = new() { Values = new[] { 5, 10, 15, 20, 25, 30, 35, 40 } };
+    readonly Label fpsValue = new() { AutoSize = false };
+    readonly Label bitrateLabel = new() { AutoSize = false };
     readonly ToggleSwitch touchBox = new() { Text = "Ovládat počítač dotykem z iPadu" };
     readonly ToggleSwitch extendBox = new() { Text = "Při spuštění přepnout na „Rozšířit“ a po zavření vrátit" };
     readonly ToggleSwitch sideSwitch = new() { Neutral = true };
@@ -52,6 +61,8 @@ sealed class MainForm : Form
 
         BuildLayout();
         LoadSettings();
+        ApplyTheme(this);
+        HandleCreated += (_, _) => UseDarkTitleBar();
 
         tray.Icon = Icon;
         tray.Visible = true;
@@ -117,20 +128,29 @@ sealed class MainForm : Form
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
 
-        var fpsLabel = new Label { Text = "Snímků za sekundu:", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 6, 10, 6) };
-        fpsBox.Anchor = AnchorStyles.Left;
-        var brLabel = new Label { Text = "Ostrost:", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 6, 10, 6) };
-        bitrateBar.AutoSize = true;
-        bitrateBar.Anchor = AnchorStyles.Left;
-        bitrateLabel.Anchor = AnchorStyles.Left;
-        bitrateLabel.Margin = new Padding(6, 0, 0, 0);
+        var fpsLabel = new Label { Text = "Snímků za sekundu:", AutoSize = true, Anchor = AnchorStyles.Left | AnchorStyles.Top, Margin = new Padding(0, 4, 10, 6) };
+        var brLabel = new Label { Text = "Ostrost:", AutoSize = true, Anchor = AnchorStyles.Left | AnchorStyles.Top, Margin = new Padding(0, 4, 10, 6) };
+        foreach (var slider in new[] { fpsSlider, bitrateSlider })
+        {
+            slider.Size = new Size(230, slider.GetPreferredSize(Size.Empty).Height);
+            slider.Anchor = AnchorStyles.Left;
+            slider.Margin = new Padding(0, 2, 0, 6);
+        }
+        // Fixed width, so the window never changes size while you drag.
+        foreach (var value in new[] { fpsValue, bitrateLabel })
+        {
+            value.Size = new Size(TextRenderer.MeasureText("40 Mbit/s ", Font).Width + 4, Font.Height + 4);
+            value.Anchor = AnchorStyles.Left | AnchorStyles.Top;
+            value.Margin = new Padding(8, 4, 0, 0);
+        }
         touchBox.Margin = new Padding(0, 6, 0, 2);
         extendBox.Margin = new Padding(0, 2, 0, 2);
 
         grid.Controls.Add(fpsLabel, 0, 0);
-        grid.Controls.Add(fpsBox, 1, 0);
+        grid.Controls.Add(fpsSlider, 1, 0);
+        grid.Controls.Add(fpsValue, 2, 0);
         grid.Controls.Add(brLabel, 0, 1);
-        grid.Controls.Add(bitrateBar, 1, 1);
+        grid.Controls.Add(bitrateSlider, 1, 1);
         grid.Controls.Add(bitrateLabel, 2, 1);
         var sideLabel = new Label { Text = "Poloha iPadu:", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 6, 10, 6) };
         var sideRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Anchor = AnchorStyles.Left, Margin = new Padding(0) };
@@ -177,15 +197,34 @@ sealed class MainForm : Form
 
     void LoadSettings()
     {
-        fpsBox.SelectedItem = config.Fps >= 45 ? "60" : "30";
-        bitrateBar.Value = Math.Clamp(config.BitrateMbps, bitrateBar.Minimum, bitrateBar.Maximum);
-        bitrateLabel.Text = $"{bitrateBar.Value} Mbit/s";
+        config.Fps = config.Fps >= 45 ? 60 : 30;
+        fpsSlider.Value = config.Fps;
+        fpsValue.Text = $"{config.Fps} fps";
+        bitrateSlider.Value = config.BitrateMbps;
+        if (config.BitrateMbps != bitrateSlider.Value) { config.BitrateMbps = bitrateSlider.Value; config.Save(); }
+        bitrateLabel.Text = $"{bitrateSlider.Value} Mbit/s";
         touchBox.Checked = config.TouchInput;
         extendBox.Checked = config.AutoExtend && config.RestoreOnExit;
 
         // Video settings need a restart of the stream (debounced); the rest applies at once.
-        fpsBox.SelectedIndexChanged += (_, _) => { config.Fps = fpsBox.SelectedItem as string == "60" ? 60 : 30; ScheduleApply(); };
-        bitrateBar.ValueChanged += (_, _) => { bitrateLabel.Text = $"{bitrateBar.Value} Mbit/s"; config.BitrateMbps = bitrateBar.Value; ScheduleApply(); };
+        fpsSlider.ValueChanged += (_, _) =>
+        {
+            int fps = fpsSlider.Value;
+            if (fps == 0)
+            {
+                // Freeze: keep the stream open, just stop sending new pictures.
+                FlvRelay.Paused = true;
+                fpsValue.Text = "zmrazeno";
+                Log.Write("Obraz zmrazen.");
+                return;
+            }
+            fpsValue.Text = $"{fps} fps";
+            bool wasFrozen = FlvRelay.Paused;
+            FlvRelay.Paused = false;
+            if (wasFrozen) Log.Write("Obraz znovu běží.");
+            if (fps != config.Fps) { config.Fps = fps; ScheduleApply(); }
+        };
+        bitrateSlider.ValueChanged += (_, _) => { bitrateLabel.Text = $"{bitrateSlider.Value} Mbit/s"; config.BitrateMbps = bitrateSlider.Value; ScheduleApply(); };
         touchBox.CheckedChanged += (_, _) => { config.TouchInput = touchBox.Checked; config.Save(); };
         extendBox.CheckedChanged += (_, _) => { config.AutoExtend = config.RestoreOnExit = extendBox.Checked; config.Save(); };
         updatingSide = true;
@@ -199,6 +238,57 @@ sealed class MainForm : Form
             Log.Write(sideSwitch.Checked ? "iPad bude vpravo od laptopu." : "iPad bude vlevo od laptopu.");
             if (engine.Running) { engine.Stop(); engine.Start(); }
         };
+    }
+
+    void ApplyTheme(Control parent)
+    {
+        BackColor = Bg;
+        ForeColor = Beige;
+        foreach (Control c in parent.Controls)
+        {
+            switch (c)
+            {
+                case StepSlider sl:
+                    sl.TrackColor = Track; sl.FillColor = Beige; sl.KnobColor = Color.White; sl.TickTextColor = Dim;
+                    break;
+                case ToggleSwitch t:
+                    t.OnColor = Green; t.OffColor = Track; t.NeutralColor = ButtonBg; t.ForeColor = Beige;
+                    break;
+                case Button b:
+                    b.FlatStyle = FlatStyle.Flat;
+                    b.BackColor = ButtonBg;
+                    b.ForeColor = Beige;
+                    b.FlatAppearance.BorderColor = Track;
+                    b.FlatAppearance.MouseOverBackColor = Color.FromArgb(60, 82, 130);
+                    b.Padding = new Padding(8, 2, 8, 2);
+                    break;
+                case TextBox tb:
+                    tb.BackColor = Color.FromArgb(14, 20, 36);
+                    tb.ForeColor = Color.FromArgb(200, 205, 215);
+                    tb.BorderStyle = BorderStyle.FixedSingle;
+                    break;
+                case GroupBox g:
+                    g.ForeColor = Beige;
+                    g.BackColor = Bg;
+                    break;
+                case Label l when l == infoText || l == statsText || l == signingText:
+                    l.ForeColor = Dim;
+                    break;
+                case Label l when l != statusDot:
+                    l.ForeColor = Beige;
+                    break;
+            }
+            if (c is not StepSlider && c is not ToggleSwitch && c.HasChildren) ApplyTheme(c);
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
+    static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+
+    void UseDarkTitleBar()
+    {
+        int on = 1;
+        try { DwmSetWindowAttribute(Handle, 20, ref on, sizeof(int)); } catch { }
     }
 
     void ScheduleApply()
@@ -238,7 +328,7 @@ sealed class MainForm : Form
             ? $"ještě {(int)left.TotalDays} {Days((int)left.TotalDays)}"
             : $"ještě {Math.Max(1, (int)left.TotalHours)} h";
         signingText.Text = $"Podpis aplikace v iPadu platí do {when} ({remaining})";
-        signingText.ForeColor = left.TotalDays < 2 ? Color.FromArgb(200, 120, 0) : Color.DimGray;
+        signingText.ForeColor = left.TotalDays < 2 ? Color.FromArgb(240, 160, 40) : Dim;
     }
 
     static string Days(int n) => n == 1 ? "den" : n is >= 2 and <= 4 ? "dny" : "dní";
@@ -254,10 +344,10 @@ sealed class MainForm : Form
         statusText.Text = text;
         statusDot.ForeColor = state switch
         {
-            EngineState.Streaming => Color.FromArgb(32, 160, 72),
+            EngineState.Streaming => Green,
             EngineState.Waiting => Color.FromArgb(230, 160, 20),
             EngineState.Error => Color.FromArgb(210, 50, 50),
-            _ => Color.Gray,
+            _ => Dim,
         };
         if (state != EngineState.Streaming) statsText.Text = "";
         startStop.Text = state == EngineState.Stopped || state == EngineState.Error ? "Spustit" : "Zastavit";

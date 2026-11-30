@@ -7,8 +7,9 @@ namespace IpadMonitorHost;
 /// <summary>An on/off slider (looks like the iPad switch). Behaves like a CheckBox.</summary>
 sealed class ToggleSwitch : CheckBox
 {
-    static readonly Color OnColor = Color.FromArgb(52, 199, 89);
-    static readonly Color OffColor = Color.FromArgb(200, 200, 204);
+    public Color OnColor { get; set; } = Color.FromArgb(52, 199, 89);
+    public Color OffColor { get; set; } = Color.FromArgb(200, 200, 204);
+    public Color NeutralColor { get; set; } = Color.FromArgb(0, 122, 255);
 
     /// <summary>When true, "on" and "off" look the same (for a two-way choice like left/right).</summary>
     public bool Neutral { get; set; }
@@ -44,7 +45,7 @@ sealed class ToggleSwitch : CheckBox
         int h = TrackHeight, w = TrackWidth;
         int y = (Height - h) / 2;
         var track = new Rectangle(1, y, w, h);
-        Color fill = !Enabled ? Color.Gainsboro : Neutral ? Color.FromArgb(0, 122, 255) : Checked ? OnColor : OffColor;
+        Color fill = !Enabled ? Color.Gainsboro : Neutral ? NeutralColor : Checked ? OnColor : OffColor;
         using (var path = Rounded(track, h / 2))
         using (var brush = new SolidBrush(fill))
             g.FillPath(brush, path);
