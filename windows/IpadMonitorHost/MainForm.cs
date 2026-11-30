@@ -373,6 +373,8 @@ sealed class MainForm : Form
             {
                 statusText.Text = L.T("Zastavuji…", "Stopping…");
                 await Task.Run(engine.Stop);   // keep the window responsive while the stream ends
+                // Like closing with X: turn the second screen off. "Start" switches it on again.
+                if (config.RestoreOnExit) DisplayTopology.LaptopScreenOnly();
             }
             else engine.Start();
         }
