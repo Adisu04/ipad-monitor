@@ -53,8 +53,6 @@ jobs:
         include:
           - rid: win-x64
             ffmpeg: ffmpeg-master-latest-win64-gpl
-          - rid: win-arm64
-            ffmpeg: ffmpeg-master-latest-winarm64-gpl
     steps:
       - uses: actions/checkout@v4
 

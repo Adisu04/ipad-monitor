@@ -19,7 +19,7 @@ Windows                                              iPad
 2. Nainstalujte **[Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver/releases)**: stáhněte `VDD.Control.25.7.23.zip`, rozbalte, spusťte VDD Control a klikněte na Install. Přidá do Windows další monitor.
    - Do `C:\VirtualDisplayDriver\vdd_settings.xml` přidejte pod `<resolutions>` rozlišení **2360 × 1640** @ 60 a restartujte PC.
    - V Nastavení › Systém › Obrazovka zvolte **Rozšířit tyto displeje** a monitor přesuňte tam, kde iPad fyzicky leží. Měřítko nastavte třeba na 200 %, aby text nebyl drobný.
-3. V [Releases](../../releases/latest) stáhněte `IpadMonitorHost-win-x64.zip` (pro Intel/AMD) nebo `IpadMonitorHost-win-arm64.zip` (pro Snapdragon) a rozbalte ho do libovolné složky.
+3. V [Releases](../../releases/latest) stáhněte `IpadMonitorHost-win-x64.zip` a rozbalte ho do libovolné složky.
 
 ## 2. Instalace aplikace do iPadu (bez Macu)
 
