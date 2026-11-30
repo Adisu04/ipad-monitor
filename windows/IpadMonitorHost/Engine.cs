@@ -18,6 +18,8 @@ sealed class Engine
     public event Action<string>? InfoChanged;
     /// <summary>When the iPad app's signature expires (sent by the iPad after connecting).</summary>
     public event Action<DateTimeOffset>? SigningExpiryChanged;
+    /// <summary>Which side of the laptop the iPad display is on (true = right).</summary>
+    public event Action<bool>? SideChanged;
 
     readonly Config config;
     readonly string? ip;
@@ -100,6 +102,24 @@ sealed class Engine
             Set(EngineState.Error, "Nenašel jsem druhý monitor. Zkontrolujte Virtual Display Driver a Win + P › Rozšířit.");
             return;
         }
+
+        // Put the iPad display on the chosen side of the laptop screen.
+        if (config.IpadOnRight is bool wantRight && DisplayLayout.IsRight(target) != wantRight)
+        {
+            Log.Write(wantRight ? "Přesouvám iPad vpravo od laptopu…" : "Přesouvám iPad vlevo od laptopu…");
+            if (DisplayLayout.Place(target, wantRight))
+            {
+                for (int i = 0; i < 10; i++)
+                {
+                    if (stop.WaitHandle.WaitOne(200)) return;
+                    var again = Monitors.List();
+                    var moved = again.FirstOrDefault(m => m.DeviceName == target.DeviceName);
+                    if (moved != null && DisplayLayout.IsRight(moved) == wantRight) { target = moved; break; }
+                }
+            }
+            else Log.Write("Přesunutí se nepovedlo, přetáhněte monitor v Nastavení › Systém › Obrazovka.");
+        }
+        SideChanged?.Invoke(DisplayLayout.IsRight(target));
 
         // 2) Pick the encoder.
         Encoder.Profile? profile = Encoder.All.FirstOrDefault(p => p.Name == config.Encoder);

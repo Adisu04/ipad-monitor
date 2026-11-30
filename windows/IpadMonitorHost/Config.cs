@@ -18,6 +18,8 @@ sealed class Config
     public bool AutoExtend { get; set; } = true;
     /// <summary>After an automatic switch, go back to "Show only on 1" when the program closes.</summary>
     public bool RestoreOnExit { get; set; } = true;
+    /// <summary>Where the iPad display sits: true = right of the laptop, false = left, null = leave as Windows has it.</summary>
+    public bool? IpadOnRight { get; set; }
     /// <summary>Allow controlling the PC by touching the iPad.</summary>
     public bool TouchInput { get; set; } = true;
 

@@ -20,8 +20,10 @@ sealed class MainForm : Form
     readonly ComboBox fpsBox = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 80 };
     readonly TrackBar bitrateBar = new() { Minimum = 5, Maximum = 40, TickFrequency = 5, SmallChange = 1, LargeChange = 5, Width = 200 };
     readonly Label bitrateLabel = new() { AutoSize = true };
-    readonly CheckBox touchBox = new() { AutoSize = true, Text = "Ovládat počítač dotykem z iPadu" };
-    readonly CheckBox extendBox = new() { AutoSize = true, Text = "Při spuštění přepnout na „Rozšířit“ a po zavření vrátit" };
+    readonly ToggleSwitch touchBox = new() { Text = "Ovládat počítač dotykem z iPadu" };
+    readonly ToggleSwitch extendBox = new() { Text = "Při spuštění přepnout na „Rozšířit“ a po zavření vrátit" };
+    readonly ToggleSwitch sideSwitch = new() { Neutral = true };
+    bool updatingSide;
 
     readonly Button startStop = new() { Width = 110, Height = 30, Text = "Zastavit" };
     readonly Button showLog = new() { Width = 110, Height = 30, Text = "Podrobnosti ▾" };
@@ -61,6 +63,7 @@ sealed class MainForm : Form
 
         engine.StateChanged += (state, text) => Ui(() => ShowState(state, text));
         engine.InfoChanged += text => Ui(() => infoText.Text = text);
+        engine.SideChanged += right => Ui(() => { updatingSide = true; sideSwitch.Checked = right; updatingSide = false; });
         engine.SigningExpiryChanged += date => Ui(() =>
         {
             signingExpiry = date;
@@ -129,9 +132,19 @@ sealed class MainForm : Form
         grid.Controls.Add(brLabel, 0, 1);
         grid.Controls.Add(bitrateBar, 1, 1);
         grid.Controls.Add(bitrateLabel, 2, 1);
-        grid.Controls.Add(touchBox, 0, 2);
+        var sideLabel = new Label { Text = "Poloha iPadu:", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 6, 10, 6) };
+        var sideRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Anchor = AnchorStyles.Left, Margin = new Padding(0) };
+        var leftLabel = new Label { Text = "vlevo", AutoSize = true, Margin = new Padding(0, 6, 4, 0) };
+        var rightLabel = new Label { Text = "vpravo", AutoSize = true, Margin = new Padding(4, 6, 0, 0) };
+        sideSwitch.Margin = new Padding(0, 2, 0, 0);
+        sideRow.Controls.AddRange(new Control[] { leftLabel, sideSwitch, rightLabel });
+        grid.Controls.Add(sideLabel, 0, 2);
+        grid.Controls.Add(sideRow, 1, 2);
+        grid.SetColumnSpan(sideRow, 2);
+
+        grid.Controls.Add(touchBox, 0, 3);
         grid.SetColumnSpan(touchBox, 3);
-        grid.Controls.Add(extendBox, 0, 3);
+        grid.Controls.Add(extendBox, 0, 4);
         grid.SetColumnSpan(extendBox, 3);
         group.Controls.Add(grid);
 
@@ -175,6 +188,17 @@ sealed class MainForm : Form
         bitrateBar.ValueChanged += (_, _) => { bitrateLabel.Text = $"{bitrateBar.Value} Mbit/s"; config.BitrateMbps = bitrateBar.Value; ScheduleApply(); };
         touchBox.CheckedChanged += (_, _) => { config.TouchInput = touchBox.Checked; config.Save(); };
         extendBox.CheckedChanged += (_, _) => { config.AutoExtend = config.RestoreOnExit = extendBox.Checked; config.Save(); };
+        updatingSide = true;
+        sideSwitch.Checked = config.IpadOnRight ?? true;
+        updatingSide = false;
+        sideSwitch.CheckedChanged += (_, _) =>
+        {
+            if (updatingSide) return;
+            config.IpadOnRight = sideSwitch.Checked;
+            config.Save();
+            Log.Write(sideSwitch.Checked ? "iPad bude vpravo od laptopu." : "iPad bude vlevo od laptopu.");
+            if (engine.Running) { engine.Stop(); engine.Start(); }
+        };
     }
 
     void ScheduleApply()
