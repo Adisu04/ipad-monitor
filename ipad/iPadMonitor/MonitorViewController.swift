@@ -85,6 +85,7 @@ final class MonitorViewController: UIViewController {
                 self.videoView.reset()
                 self.hasVideo = false
                 if connected {
+                    self.sendSigningExpiry()
                     self.statusLabel.text = "Připojeno, čekám na obraz…"
                     self.statusLabel.isHidden = false
                 } else {
@@ -112,6 +113,15 @@ final class MonitorViewController: UIViewController {
         var n = number.littleEndian
         withUnsafeBytes(of: &n) { data.append(contentsOf: $0) }
         data.append(contentsOf: [0, 0, 0, 0])
+        server.send(data)
+    }
+
+    /// Tells the PC when this app's signature expires (message type 7, Int64 unix seconds).
+    private func sendSigningExpiry() {
+        guard let date = SigningInfo.expirationDate else { return }
+        var data = Data([7])
+        var seconds = Int64(date.timeIntervalSince1970).littleEndian
+        withUnsafeBytes(of: &seconds) { data.append(contentsOf: $0) }
         server.send(data)
     }
 

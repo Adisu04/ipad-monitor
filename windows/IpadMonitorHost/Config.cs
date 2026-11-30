@@ -21,6 +21,9 @@ sealed class Config
     /// <summary>Allow controlling the PC by touching the iPad.</summary>
     public bool TouchInput { get; set; } = true;
 
+    /// <summary>Last known expiry of the iPad app's signature (unix seconds), shown before the iPad connects.</summary>
+    public long SigningExpiryUnix { get; set; }
+
     static string FilePath => Path.Combine(AppContext.BaseDirectory, "config.json");
     static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
 

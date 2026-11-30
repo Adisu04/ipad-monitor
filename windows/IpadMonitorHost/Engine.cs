@@ -16,6 +16,8 @@ sealed class Engine
 
     public event Action<EngineState, string>? StateChanged;
     public event Action<string>? InfoChanged;
+    /// <summary>When the iPad app's signature expires (sent by the iPad after connecting).</summary>
+    public event Action<DateTimeOffset>? SigningExpiryChanged;
 
     readonly Config config;
     readonly string? ip;
@@ -217,6 +219,7 @@ sealed class Engine
                     while (have - off >= 9)
                     {
                         if (buf[off] == 6) relay.Ack(BitConverter.ToUInt32(buf, off + 1));
+                        else if (buf[off] == 7) SigningExpiryChanged?.Invoke(DateTimeOffset.FromUnixTimeSeconds(BitConverter.ToInt64(buf, off + 1)));
                         else if (config.TouchInput) mouse.Handle(buf.AsSpan(off, 9));
                         off += 9;
                     }

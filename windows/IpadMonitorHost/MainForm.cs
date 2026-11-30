@@ -13,6 +13,9 @@ sealed class MainForm : Form
     readonly Label statusText = new() { AutoSize = false, Font = new Font("Segoe UI Semibold", 11f), Text = "Spouštím…" };
     readonly Label infoText = new() { AutoSize = false, ForeColor = Color.DimGray, Font = new Font("Segoe UI", 9f) };
     readonly Label statsText = new() { AutoSize = false, ForeColor = Color.DimGray, Font = new Font("Segoe UI", 9f) };
+    readonly Label signingText = new() { AutoSize = false, ForeColor = Color.DimGray, Font = new Font("Segoe UI", 9f), Text = "Podpis aplikace v iPadu: zjistí se po připojení" };
+    readonly System.Windows.Forms.Timer signingTimer = new() { Interval = 60_000 };
+    DateTimeOffset? signingExpiry;
 
     readonly ComboBox fpsBox = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 80 };
     readonly TrackBar bitrateBar = new() { Minimum = 5, Maximum = 40, TickFrequency = 5, SmallChange = 1, LargeChange = 5, Width = 200 };
@@ -58,6 +61,19 @@ sealed class MainForm : Form
 
         engine.StateChanged += (state, text) => Ui(() => ShowState(state, text));
         engine.InfoChanged += text => Ui(() => infoText.Text = text);
+        engine.SigningExpiryChanged += date => Ui(() =>
+        {
+            signingExpiry = date;
+            UpdateSigningText();
+            if (config.SigningExpiryUnix != date.ToUnixTimeSeconds()) { config.SigningExpiryUnix = date.ToUnixTimeSeconds(); config.Save(); }
+        });
+        if (config.SigningExpiryUnix > 0)
+        {
+            signingExpiry = DateTimeOffset.FromUnixTimeSeconds(config.SigningExpiryUnix);
+            UpdateSigningText();
+        }
+        signingTimer.Tick += (_, _) => UpdateSigningText();
+        signingTimer.Start();
         Log.Line += line => Ui(() => AppendLog(line));
         Log.Stats += text => Ui(() => statsText.Text = text);
 
@@ -84,7 +100,7 @@ sealed class MainForm : Form
         statusText.Margin = new Padding(0, 8, 0, 0);
         statusRow.Controls.AddRange(new Control[] { statusDot, statusText });
 
-        foreach (var l in new[] { infoText, statsText })
+        foreach (var l in new[] { infoText, statsText, signingText })
         {
             l.AutoSize = true;
             l.MaximumSize = new Size(430, 0);
@@ -136,6 +152,7 @@ sealed class MainForm : Form
         root.Controls.Add(statusRow);
         root.Controls.Add(infoText);
         root.Controls.Add(statsText);
+        root.Controls.Add(signingText);
         root.Controls.Add(group);
         root.Controls.Add(buttons);
         root.Controls.Add(logBox);
@@ -181,6 +198,26 @@ sealed class MainForm : Form
         else engine.Start();
         startStop.Text = engine.Running ? "Zastavit" : "Spustit";
     }
+
+    void UpdateSigningText()
+    {
+        if (signingExpiry is not DateTimeOffset expiry) return;
+        var left = expiry - DateTimeOffset.Now;
+        string when = expiry.ToLocalTime().ToString("d. M. H:mm");
+        if (left <= TimeSpan.Zero)
+        {
+            signingText.Text = $"Podpis aplikace v iPadu vypršel {when} – obnovte ji v Sideloadly";
+            signingText.ForeColor = Color.FromArgb(210, 50, 50);
+            return;
+        }
+        string remaining = left.TotalDays >= 1
+            ? $"ještě {(int)left.TotalDays} {Days((int)left.TotalDays)}"
+            : $"ještě {Math.Max(1, (int)left.TotalHours)} h";
+        signingText.Text = $"Podpis aplikace v iPadu platí do {when} ({remaining})";
+        signingText.ForeColor = left.TotalDays < 2 ? Color.FromArgb(200, 120, 0) : Color.DimGray;
+    }
+
+    static string Days(int n) => n == 1 ? "den" : n is >= 2 and <= 4 ? "dny" : "dní";
 
     void ToggleLog()
     {
@@ -232,6 +269,7 @@ sealed class MainForm : Form
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
         applyTimer.Stop();
+        signingTimer.Stop();
         engine.Stop();
         if (engine.SwitchedTopology && config.RestoreOnExit) DisplayTopology.LaptopScreenOnly();
         tray.Visible = false;
