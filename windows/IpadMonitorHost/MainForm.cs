@@ -448,7 +448,9 @@ sealed class MainForm : Form
         applyTimer.Stop();
         signingTimer.Stop();
         engine.Stop();
-        if (engine.SwitchedTopology && config.RestoreOnExit) DisplayTopology.LaptopScreenOnly();
+        // Turn the second (virtual) screen off whenever the program closes – by the X button,
+        // the tray menu or Windows shutdown – even if Windows was already in "Extend" at start.
+        if (config.RestoreOnExit) DisplayTopology.LaptopScreenOnly();
         tray.Visible = false;
         tray.Dispose();
         base.OnFormClosing(e);
