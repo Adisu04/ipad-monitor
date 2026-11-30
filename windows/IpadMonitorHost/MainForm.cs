@@ -78,6 +78,7 @@ sealed class MainForm : Form
         tray.ContextMenuStrip = menu;
 
         engine.StateChanged += (state, text) => Ui(() => ShowState(state, text));
+        engine.Finished += () => Ui(UpdateStartStopText);
         engine.InfoChanged += text => Ui(() => infoText.Text = text);
         engine.SideChanged += right => Ui(() => { updatingSide = true; sideSwitch.Checked = right; updatingSide = false; });
         engine.SigningExpiryChanged += date => Ui(() =>
@@ -261,7 +262,7 @@ sealed class MainForm : Form
             config.Save();
             Log.Write(sideSwitch.Checked ? L.T("iPad bude vpravo od laptopu.", "iPad will be to the right of the laptop.")
                                          : L.T("iPad bude vlevo od laptopu.", "iPad will be to the left of the laptop."));
-            if (engine.Running) { engine.Stop(); engine.Start(); }
+            RestartStream();
         };
     }
 
@@ -319,10 +320,9 @@ sealed class MainForm : Form
         try { DwmSetWindowAttribute(Handle, 20, ref on, sizeof(int)); } catch { }
     }
 
-    bool stoppedState;
 
     void UpdateStartStopText() =>
-        startStop.Text = stoppedState || !engine.Running ? L.T("Spustit", "Start") : L.T("Zastavit", "Stop");
+        startStop.Text = engine.Running ? L.T("Zastavit", "Stop") : L.T("Spustit", "Start");
 
     void UpdateLogButtonText() =>
         showLog.Text = logBox.Visible ? L.T("Podrobnosti ▴", "Details ▴") : L.T("Podrobnosti ▾", "Details ▾");
@@ -361,14 +361,33 @@ sealed class MainForm : Form
         config.Save();
         if (!engine.Running) return;
         Log.Write(L.T("Nastavení změněno, restartuji přenos…", "Settings changed, restarting the stream…"));
-        engine.Stop();
-        engine.Start();
+        RestartStream();
     }
 
-    void ToggleRunning()
+    async void ToggleRunning()
     {
-        if (engine.Running) engine.Stop();
-        else engine.Start();
+        startStop.Enabled = false;
+        try
+        {
+            if (engine.Running)
+            {
+                statusText.Text = L.T("Zastavuji…", "Stopping…");
+                await Task.Run(engine.Stop);   // keep the window responsive while the stream ends
+            }
+            else engine.Start();
+        }
+        finally
+        {
+            startStop.Enabled = true;
+            UpdateStartStopText();
+        }
+    }
+
+    async void RestartStream()
+    {
+        if (!engine.Running) return;
+        await Task.Run(engine.Stop);
+        engine.Start();
         UpdateStartStopText();
     }
 
@@ -411,7 +430,6 @@ sealed class MainForm : Form
             _ => Dim,
         };
         if (state != EngineState.Streaming) statsText.Text = "";
-        stoppedState = state == EngineState.Stopped || state == EngineState.Error;
         UpdateStartStopText();
         tray.Text = ("iPad Monitor – " + text).Length > 63 ? ("iPad Monitor – " + text)[..63] : "iPad Monitor – " + text;
     }

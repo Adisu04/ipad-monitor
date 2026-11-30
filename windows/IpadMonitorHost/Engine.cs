@@ -16,6 +16,8 @@ sealed class Engine
 
     public event Action<EngineState, string>? StateChanged;
     public event Action<string>? InfoChanged;
+    /// <summary>Raised when the stream thread has ended (stopped or failed).</summary>
+    public event Action? Finished;
     /// <summary>When the iPad app's signature expires (sent by the iPad after connecting).</summary>
     public event Action<DateTimeOffset>? SigningExpiryChanged;
     /// <summary>Which side of the laptop the iPad display is on (true = right).</summary>
@@ -29,7 +31,9 @@ sealed class Engine
 
     /// <summary>True when this program switched Windows to "Extend" (so it can switch back on exit).</summary>
     public bool SwitchedTopology { get; private set; }
-    public bool Running => thread?.IsAlive == true;
+    /// <summary>True while streaming (or trying to connect) and no stop was requested.</summary>
+    public bool Running => thread?.IsAlive == true && stopSource?.IsCancellationRequested == false;
+    readonly object gate = new();
 
     public Engine(Config config, string? ip)
     {
@@ -39,19 +43,29 @@ sealed class Engine
 
     public void Start()
     {
-        if (Running) return;
-        stopSource = new CancellationTokenSource();
-        var token = stopSource.Token;
-        lastStatus = "";
-        thread = new Thread(() => Run(token)) { IsBackground = true, Name = "stream" };
-        thread.Start();
+        lock (gate)
+        {
+            if (Running) return;
+            // A previous run that is still shutting down must finish first (never two streams at once).
+            thread?.Join(8000);
+            stopSource = new CancellationTokenSource();
+            var token = stopSource.Token;
+            lastStatus = "";
+            thread = new Thread(() => Run(token)) { IsBackground = true, Name = "stream" };
+            thread.Start();
+        }
     }
 
+    /// <summary>Stops streaming and waits until the stream has really ended. Call off the UI thread.</summary>
     public void Stop()
     {
-        stopSource?.Cancel();
-        thread?.Join(5000);
-        thread = null;
+        Thread? t;
+        lock (gate)
+        {
+            stopSource?.Cancel();
+            t = thread;
+        }
+        t?.Join(8000);
         Set(EngineState.Stopped, () => L.T("Zastaveno", "Stopped"));
     }
 
@@ -61,6 +75,8 @@ sealed class Engine
 
     void Set(EngineState state, Func<string> text)
     {
+        // After Stop was pressed, ignore late messages from the ending stream.
+        if (state != EngineState.Stopped && stopSource?.IsCancellationRequested == true) return;
         string t = text();
         if (t == lastStatus) return;
         lastStatus = t;
@@ -85,12 +101,19 @@ sealed class Engine
 
     void Run(CancellationToken stop)
     {
-        try { RunInner(stop); }
+        try
+        {
+            RunInner(stop);
+        }
         catch (Exception e) when (!stop.IsCancellationRequested)
         {
             Set(EngineState.Error, () => L.T($"Chyba: {e.Message}", $"Error: {e.Message}"));
         }
         catch { /* stopping */ }
+        finally
+        {
+            Finished?.Invoke();
+        }
     }
 
     void RunInner(CancellationToken stop)
@@ -283,8 +306,8 @@ sealed class Engine
         cts.Token.WaitHandle.WaitOne();
         try { if (!ffmpeg.HasExited) ffmpeg.Kill(entireProcessTree: true); } catch { }
         try { socket.Shutdown(SocketShutdown.Both); } catch { }
-        inputTask.Wait(3000);
-        videoThread.Join(3000);
+        inputTask.Wait(1500);
+        videoThread.Join(1500);
         if (ffmpeg.HasExited && ffmpeg.ExitCode != 0 && ffmpeg.ExitCode != -1 && !stop.IsCancellationRequested)
             Log.Write(L.T($"ffmpeg skončil s kódem {ffmpeg.ExitCode}", $"ffmpeg exited with code {ffmpeg.ExitCode}"));
     }
