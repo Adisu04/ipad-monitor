@@ -8,6 +8,7 @@ static class Program
     static int Main(string[] args)
     {
         var config = Config.Load();
+        L.Set(config.Language == "en");
         string? ip = null;
         for (int i = 0; i < args.Length; i++)
         {
@@ -25,7 +26,7 @@ static class Program
         using var mutex = new Mutex(true, "IpadMonitorHost.SingleInstance", out bool first);
         if (!first)
         {
-            MessageBox.Show("iPad Monitor už běží (podívejte se na ikonu vedle hodin).", "iPad Monitor",
+            MessageBox.Show(L.T("iPad Monitor už běží (podívejte se na ikonu vedle hodin).", "iPad Monitor is already running (look for its icon next to the clock)."), "iPad Monitor",
                             MessageBoxButtons.OK, MessageBoxIcon.Information);
             return 0;
         }

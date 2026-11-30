@@ -96,14 +96,14 @@ sealed class FlvRelay
         if (secs < 2) return;
         if (acked == -2)
         {
-            Log.Statistics("Obraz je zmrazený (0 snímků/s)");
+            Log.Statistics(L.T("Obraz je zmrazený (0 snímků/s)", "Picture frozen (0 fps)"));
             bytesSent = 0; statFrames = 0; framesDropped = 0;
             statClock.Restart();
             return;
         }
         double mbps = bytesSent * 8 / secs / 1e6;
-        string lag = acked >= 0 ? $" · ve frontě {Math.Max(0, framesSent - acked)}" : " · aplikace v iPadu je stará, aktualizujte ji";
-        Log.Statistics($"{mbps:0.0} Mbit/s · {statFrames / secs:0} snímků/s · zahozeno {framesDropped}{lag}");
+        string lag = acked >= 0 ? L.T($" · ve frontě {Math.Max(0, framesSent - acked)}", $" · queued {Math.Max(0, framesSent - acked)}") : L.T(" · aplikace v iPadu je stará, aktualizujte ji", " · the iPad app is outdated, please update it");
+        Log.Statistics(L.T($"{mbps:0.0} Mbit/s · {statFrames / secs:0} snímků/s · zahozeno {framesDropped}{lag}", $"{mbps:0.0} Mbit/s · {statFrames / secs:0} fps · dropped {framesDropped}{lag}"));
         bytesSent = 0; statFrames = 0; framesDropped = 0;
         statClock.Restart();
     }

@@ -10,10 +10,10 @@ sealed class MainForm : Form
     readonly Engine engine;
 
     readonly Label statusDot = new() { AutoSize = true, Font = new Font("Segoe UI", 16f), Text = "●", ForeColor = Color.Gray };
-    readonly Label statusText = new() { AutoSize = false, Font = new Font("Segoe UI Semibold", 11f), Text = "Spouštím…" };
+    readonly Label statusText = new() { AutoSize = false, Font = new Font("Segoe UI Semibold", 11f), Text = "" };
     readonly Label infoText = new() { AutoSize = false, ForeColor = Color.DimGray, Font = new Font("Segoe UI", 9f) };
     readonly Label statsText = new() { AutoSize = false, ForeColor = Color.DimGray, Font = new Font("Segoe UI", 9f) };
-    readonly Label signingText = new() { AutoSize = false, ForeColor = Color.DimGray, Font = new Font("Segoe UI", 9f), Text = "Podpis aplikace v iPadu: zjistí se po připojení" };
+    readonly Label signingText = new() { AutoSize = false, ForeColor = Color.DimGray, Font = new Font("Segoe UI", 9f) };
     readonly System.Windows.Forms.Timer signingTimer = new() { Interval = 60_000 };
     DateTimeOffset? signingExpiry;
 
@@ -25,17 +25,21 @@ sealed class MainForm : Form
     static readonly Color ButtonBg = Color.FromArgb(46, 64, 104);
     static readonly Color Green = Color.FromArgb(52, 199, 89);
 
-    readonly StepSlider fpsSlider = new() { Values = new[] { 0, 30, 60 }, TickText = v => v == 0 ? "zmrazit" : v.ToString() };
+    readonly StepSlider fpsSlider = new() { Values = new[] { 0, 30, 60 }, TickText = v => v == 0 ? L.T("zmrazit", "freeze") : v.ToString() };
     readonly StepSlider bitrateSlider = new() { Values = new[] { 5, 10, 15, 20, 25, 30, 35, 40 } };
     readonly Label fpsValue = new() { AutoSize = false };
     readonly Label bitrateLabel = new() { AutoSize = false };
-    readonly ToggleSwitch touchBox = new() { Text = "Ovládat počítač dotykem z iPadu" };
-    readonly ToggleSwitch extendBox = new() { Text = "Při spuštění přepnout na „Rozšířit“ a po zavření vrátit" };
+    readonly ToggleSwitch touchBox = new();
+    readonly ToggleSwitch extendBox = new();
+    readonly LangButton langButton = new();
+    readonly Label fpsLabel = new(), brLabel = new(), sideLabel = new(), leftLabel = new(), rightLabel = new();
+    readonly GroupBox group = new();
+    ToolStripItem? menuOpen, menuExit;
     readonly ToggleSwitch sideSwitch = new() { Neutral = true };
     bool updatingSide;
 
-    readonly Button startStop = new() { Width = 110, Height = 30, Text = "Zastavit" };
-    readonly Button showLog = new() { Width = 110, Height = 30, Text = "Podrobnosti ▾" };
+    readonly Button startStop = new() { Width = 110, Height = 30 };
+    readonly Button showLog = new() { Width = 110, Height = 30 };
     readonly TextBox logBox = new()
     {
         Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, WordWrap = true,
@@ -61,6 +65,7 @@ sealed class MainForm : Form
 
         BuildLayout();
         LoadSettings();
+        ApplyTexts();
         ApplyTheme(this);
         HandleCreated += (_, _) => UseDarkTitleBar();
 
@@ -68,8 +73,8 @@ sealed class MainForm : Form
         tray.Visible = true;
         tray.DoubleClick += (_, _) => ShowFromTray();
         var menu = new ContextMenuStrip();
-        menu.Items.Add("Otevřít", null, (_, _) => ShowFromTray());
-        menu.Items.Add("Ukončit", null, (_, _) => { exiting = true; Close(); });
+        menuOpen = menu.Items.Add("", null, (_, _) => ShowFromTray());
+        menuExit = menu.Items.Add("", null, (_, _) => { exiting = true; Close(); });
         tray.ContextMenuStrip = menu;
 
         engine.StateChanged += (state, text) => Ui(() => ShowState(state, text));
@@ -96,6 +101,14 @@ sealed class MainForm : Form
         applyTimer.Tick += (_, _) => { applyTimer.Stop(); RestartWithNewSettings(); };
         Resize += (_, _) => { if (WindowState == FormWindowState.Minimized) HideToTray(); };
         Shown += (_, _) => engine.Start();
+        langButton.Click += (_, _) =>
+        {
+            L.Set(!L.En);
+            config.Language = L.En ? "en" : "cs";
+            config.Save();
+            ApplyTexts();
+            engine.Refresh();
+        };
     }
 
     void BuildLayout()
@@ -110,9 +123,16 @@ sealed class MainForm : Form
         var statusRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 0, 0, 4) };
         statusDot.Margin = new Padding(0, 0, 4, 0);
         statusText.AutoSize = true;
-        statusText.MaximumSize = new Size(400, 0);
+        statusText.MaximumSize = new Size(370, 0);
         statusText.Margin = new Padding(0, 8, 0, 0);
         statusRow.Controls.AddRange(new Control[] { statusDot, statusText });
+        var topRow = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0) };
+        topRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        topRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        langButton.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        langButton.Margin = new Padding(8, 2, 0, 0);
+        topRow.Controls.Add(statusRow, 0, 0);
+        topRow.Controls.Add(langButton, 1, 0);
 
         foreach (var l in new[] { infoText, statsText, signingText })
         {
@@ -122,14 +142,17 @@ sealed class MainForm : Form
             l.MinimumSize = new Size(0, 18);
         }
 
-        var group = new GroupBox { Text = "Nastavení", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(10, 6, 10, 8), Margin = new Padding(0, 10, 0, 10), Dock = DockStyle.Fill };
+        group.AutoSize = true; group.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        group.Padding = new Padding(10, 6, 10, 8); group.Margin = new Padding(0, 10, 0, 10); group.Dock = DockStyle.Fill;
         var grid = new TableLayoutPanel { ColumnCount = 3, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill };
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
 
-        var fpsLabel = new Label { Text = "Snímků za sekundu:", AutoSize = true, Anchor = AnchorStyles.Left | AnchorStyles.Top, Margin = new Padding(0, 4, 10, 6) };
-        var brLabel = new Label { Text = "Ostrost:", AutoSize = true, Anchor = AnchorStyles.Left | AnchorStyles.Top, Margin = new Padding(0, 4, 10, 6) };
+        foreach (var l in new[] { fpsLabel, brLabel })
+        {
+            l.AutoSize = true; l.Anchor = AnchorStyles.Left | AnchorStyles.Top; l.Margin = new Padding(0, 4, 10, 6);
+        }
         foreach (var slider in new[] { fpsSlider, bitrateSlider })
         {
             slider.Size = new Size(230, slider.GetPreferredSize(Size.Empty).Height);
@@ -139,7 +162,8 @@ sealed class MainForm : Form
         // Fixed width, so the window never changes size while you drag.
         foreach (var value in new[] { fpsValue, bitrateLabel })
         {
-            value.Size = new Size(TextRenderer.MeasureText("40 Mbit/s ", Font).Width + 4, Font.Height + 4);
+            value.Size = new Size(Math.Max(TextRenderer.MeasureText("zmrazeno ", Font).Width,
+                                           TextRenderer.MeasureText("40 Mbit/s ", Font).Width) + 4, Font.Height + 4);
             value.Anchor = AnchorStyles.Left | AnchorStyles.Top;
             value.Margin = new Padding(8, 4, 0, 0);
         }
@@ -152,10 +176,10 @@ sealed class MainForm : Form
         grid.Controls.Add(brLabel, 0, 1);
         grid.Controls.Add(bitrateSlider, 1, 1);
         grid.Controls.Add(bitrateLabel, 2, 1);
-        var sideLabel = new Label { Text = "Poloha iPadu:", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 6, 10, 6) };
+        sideLabel.AutoSize = true; sideLabel.Anchor = AnchorStyles.Left; sideLabel.Margin = new Padding(0, 6, 10, 6);
         var sideRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Anchor = AnchorStyles.Left, Margin = new Padding(0) };
-        var leftLabel = new Label { Text = "vlevo", AutoSize = true, Margin = new Padding(0, 6, 4, 0) };
-        var rightLabel = new Label { Text = "vpravo", AutoSize = true, Margin = new Padding(4, 6, 0, 0) };
+        leftLabel.AutoSize = true; leftLabel.Margin = new Padding(0, 6, 4, 0);
+        rightLabel.AutoSize = true; rightLabel.Margin = new Padding(4, 6, 0, 0);
         sideSwitch.Margin = new Padding(0, 2, 0, 0);
         sideRow.Controls.AddRange(new Control[] { leftLabel, sideSwitch, rightLabel });
         grid.Controls.Add(sideLabel, 0, 2);
@@ -182,7 +206,7 @@ sealed class MainForm : Form
         logBox.Size = new Size(440, 160);
         logBox.Margin = new Padding(0, 8, 0, 0);
 
-        root.Controls.Add(statusRow);
+        root.Controls.Add(topRow);
         root.Controls.Add(infoText);
         root.Controls.Add(statsText);
         root.Controls.Add(signingText);
@@ -214,14 +238,14 @@ sealed class MainForm : Form
             {
                 // Freeze: keep the stream open, just stop sending new pictures.
                 FlvRelay.Paused = true;
-                fpsValue.Text = "zmrazeno";
-                Log.Write("Obraz zmrazen.");
+                fpsValue.Text = L.T("zmrazeno", "frozen");
+                Log.Write(L.T("Obraz zmrazen.", "Picture frozen."));
                 return;
             }
             fpsValue.Text = $"{fps} fps";
             bool wasFrozen = FlvRelay.Paused;
             FlvRelay.Paused = false;
-            if (wasFrozen) Log.Write("Obraz znovu běží.");
+            if (wasFrozen) Log.Write(L.T("Obraz znovu běží.", "Picture running again."));
             if (fps != config.Fps) { config.Fps = fps; ScheduleApply(); }
         };
         bitrateSlider.ValueChanged += (_, _) => { bitrateLabel.Text = $"{bitrateSlider.Value} Mbit/s"; config.BitrateMbps = bitrateSlider.Value; ScheduleApply(); };
@@ -235,7 +259,8 @@ sealed class MainForm : Form
             if (updatingSide) return;
             config.IpadOnRight = sideSwitch.Checked;
             config.Save();
-            Log.Write(sideSwitch.Checked ? "iPad bude vpravo od laptopu." : "iPad bude vlevo od laptopu.");
+            Log.Write(sideSwitch.Checked ? L.T("iPad bude vpravo od laptopu.", "iPad will be to the right of the laptop.")
+                                         : L.T("iPad bude vlevo od laptopu.", "iPad will be to the left of the laptop."));
             if (engine.Running) { engine.Stop(); engine.Start(); }
         };
     }
@@ -250,6 +275,9 @@ sealed class MainForm : Form
             {
                 case StepSlider sl:
                     sl.TrackColor = Track; sl.FillColor = Beige; sl.KnobColor = Color.White; sl.TickTextColor = Dim;
+                    break;
+                case LangButton lb:
+                    lb.ForeColor = Beige; lb.BorderColor = Beige; lb.HoverColor = ButtonBg;
                     break;
                 case ToggleSwitch t:
                     t.OnColor = Green; t.OffColor = Track; t.NeutralColor = ButtonBg; t.ForeColor = Beige;
@@ -291,6 +319,37 @@ sealed class MainForm : Form
         try { DwmSetWindowAttribute(Handle, 20, ref on, sizeof(int)); } catch { }
     }
 
+    bool stoppedState;
+
+    void UpdateStartStopText() =>
+        startStop.Text = stoppedState || !engine.Running ? L.T("Spustit", "Start") : L.T("Zastavit", "Stop");
+
+    void UpdateLogButtonText() =>
+        showLog.Text = logBox.Visible ? L.T("Podrobnosti ▴", "Details ▴") : L.T("Podrobnosti ▾", "Details ▾");
+
+    /// <summary>Sets every fixed text in the current language.</summary>
+    void ApplyTexts()
+    {
+        langButton.Text = L.En ? "EN" : "CZ";
+        if (string.IsNullOrEmpty(statusText.Text)) statusText.Text = L.T("Spouštím…", "Starting…");
+        group.Text = L.T("Nastavení", "Settings");
+        fpsLabel.Text = L.T("Snímků za sekundu:", "Frames per second:");
+        brLabel.Text = L.T("Ostrost:", "Sharpness:");
+        sideLabel.Text = L.T("Poloha iPadu:", "iPad position:");
+        leftLabel.Text = L.T("vlevo", "left");
+        rightLabel.Text = L.T("vpravo", "right");
+        touchBox.Text = L.T("Ovládat počítač dotykem z iPadu", "Control the PC by touching the iPad");
+        extendBox.Text = L.T("Při spuštění přepnout na „Rozšířit“ a po zavření vrátit", "Switch to “Extend” on start and back on exit");
+        if (menuOpen != null) menuOpen.Text = L.T("Otevřít", "Open");
+        if (menuExit != null) menuExit.Text = L.T("Ukončit", "Exit");
+        if (FlvRelay.Paused) fpsValue.Text = L.T("zmrazeno", "frozen");
+        fpsSlider.Invalidate();
+        UpdateStartStopText();
+        UpdateLogButtonText();
+        if (signingExpiry == null) signingText.Text = L.T("Podpis aplikace v iPadu: zjistí se po připojení", "iPad app signature: shown after the iPad connects");
+        else UpdateSigningText();
+    }
+
     void ScheduleApply()
     {
         applyTimer.Stop();
@@ -301,7 +360,7 @@ sealed class MainForm : Form
     {
         config.Save();
         if (!engine.Running) return;
-        Log.Write("Nastavení změněno, restartuji přenos…");
+        Log.Write(L.T("Nastavení změněno, restartuji přenos…", "Settings changed, restarting the stream…"));
         engine.Stop();
         engine.Start();
     }
@@ -310,7 +369,7 @@ sealed class MainForm : Form
     {
         if (engine.Running) engine.Stop();
         else engine.Start();
-        startStop.Text = engine.Running ? "Zastavit" : "Spustit";
+        UpdateStartStopText();
     }
 
     void UpdateSigningText()
@@ -320,14 +379,16 @@ sealed class MainForm : Form
         string when = expiry.ToLocalTime().ToString("d. M. H:mm");
         if (left <= TimeSpan.Zero)
         {
-            signingText.Text = $"Podpis aplikace v iPadu vypršel {when} – obnovte ji v Sideloadly";
+            signingText.Text = L.T($"Podpis aplikace v iPadu vypršel {when} – obnovte ji v Sideloadly",
+                                   $"The iPad app's signature expired {when} – refresh it in Sideloadly");
             signingText.ForeColor = Color.FromArgb(210, 50, 50);
             return;
         }
         string remaining = left.TotalDays >= 1
-            ? $"ještě {(int)left.TotalDays} {Days((int)left.TotalDays)}"
-            : $"ještě {Math.Max(1, (int)left.TotalHours)} h";
-        signingText.Text = $"Podpis aplikace v iPadu platí do {when} ({remaining})";
+            ? L.T($"ještě {(int)left.TotalDays} {Days((int)left.TotalDays)}", $"{(int)left.TotalDays} day{((int)left.TotalDays == 1 ? "" : "s")} left")
+            : L.T($"ještě {Math.Max(1, (int)left.TotalHours)} h", $"{Math.Max(1, (int)left.TotalHours)} h left");
+        signingText.Text = L.T($"Podpis aplikace v iPadu platí do {when} ({remaining})",
+                               $"The iPad app's signature is valid until {when} ({remaining})");
         signingText.ForeColor = left.TotalDays < 2 ? Color.FromArgb(240, 160, 40) : Dim;
     }
 
@@ -336,7 +397,7 @@ sealed class MainForm : Form
     void ToggleLog()
     {
         logBox.Visible = !logBox.Visible;
-        showLog.Text = logBox.Visible ? "Podrobnosti ▴" : "Podrobnosti ▾";
+        UpdateLogButtonText();
     }
 
     void ShowState(EngineState state, string text)
@@ -350,7 +411,8 @@ sealed class MainForm : Form
             _ => Dim,
         };
         if (state != EngineState.Streaming) statsText.Text = "";
-        startStop.Text = state == EngineState.Stopped || state == EngineState.Error ? "Spustit" : "Zastavit";
+        stoppedState = state == EngineState.Stopped || state == EngineState.Error;
+        UpdateStartStopText();
         tray.Text = ("iPad Monitor – " + text).Length > 63 ? ("iPad Monitor – " + text)[..63] : "iPad Monitor – " + text;
     }
 
@@ -363,7 +425,8 @@ sealed class MainForm : Form
     void HideToTray()
     {
         Hide();
-        tray.ShowBalloonTip(2000, "iPad Monitor", "Program běží dál. Otevřete ho dvojklikem na ikonu.", ToolTipIcon.None);
+        tray.ShowBalloonTip(2000, "iPad Monitor", L.T("Program běží dál. Otevřete ho dvojklikem na ikonu.",
+                                                     "Still running. Double-click the icon to open it."), ToolTipIcon.None);
     }
 
     void ShowFromTray()

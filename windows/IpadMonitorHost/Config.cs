@@ -20,6 +20,8 @@ sealed class Config
     public bool RestoreOnExit { get; set; } = true;
     /// <summary>Where the iPad display sits: true = right of the laptop, false = left, null = leave as Windows has it.</summary>
     public bool? IpadOnRight { get; set; }
+    /// <summary>Window language: "cs" or "en".</summary>
+    public string Language { get; set; } = "cs";
     /// <summary>Allow controlling the PC by touching the iPad.</summary>
     public bool TouchInput { get; set; } = true;
 
@@ -38,7 +40,7 @@ sealed class Config
         }
         catch (Exception e)
         {
-            Log.Write($"config.json nejde načíst ({e.Message}), používám výchozí nastavení.");
+            Log.Write(L.T($"config.json nejde načíst ({e.Message}), používám výchozí nastavení.", $"config.json could not be read ({e.Message}), using defaults."));
         }
         return new Config();
     }

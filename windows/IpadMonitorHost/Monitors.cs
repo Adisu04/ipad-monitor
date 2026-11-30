@@ -9,7 +9,7 @@ record MonitorInfo(int Adapter, int Output, string AdapterName, string DeviceNam
     public int Width => Right - Left;
     public int Height => Bottom - Top;
     public override string ToString() =>
-        $"GPU {Adapter} ({AdapterName}), výstup {Output}: {DeviceName} {Width}x{Height} na [{Left},{Top}]{(Primary ? " – hlavní" : "")}";
+        L.T($"GPU {Adapter} ({AdapterName}), výstup {Output}: {DeviceName} {Width}x{Height} na [{Left},{Top}]{(Primary ? " – hlavní" : "")}", $"GPU {Adapter} ({AdapterName}), output {Output}: {DeviceName} {Width}x{Height} at [{Left},{Top}]{(Primary ? " – main" : "")}");
 }
 
 /// <summary>Enumerates DXGI adapters and outputs via raw COM vtable calls (no extra packages).</summary>

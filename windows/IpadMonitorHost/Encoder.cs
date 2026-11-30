@@ -18,7 +18,7 @@ static class Encoder
             "-c:v h264_qsv -preset veryfast -async_depth 1 -look_ahead 0 -b:v {br} -maxrate {br} -bufsize {buf} -g {gop} -bf 0 -profile:v high"),
         new("mf", "Windows Media Foundation", ",hwdownload,format=bgra,format=nv12",
             "-c:v h264_mf -hw_encoding 1 -scenario display_remoting -rate_control cbr -b:v {br} -g {gop}"),
-        new("x264", "Software (x264, vyšší zátěž CPU)", ",hwdownload,format=bgra,format=yuv420p",
+        new("x264", "Software (x264)", ",hwdownload,format=bgra,format=yuv420p",
             "-c:v libx264 -preset ultrafast -tune zerolatency -b:v {br} -maxrate {br} -bufsize {buf} -g {gop} -bf 0 -profile:v high"),
     };
 
@@ -47,7 +47,7 @@ static class Encoder
     {
         foreach (var p in All)
         {
-            string what = $"Zkouším kodér {p.Description}: ";
+            string what = L.T($"Zkouším kodér {p.Description}: ", $"Testing encoder {p.Description}: ");
             try
             {
                 var psi = new ProcessStartInfo(FfmpegPath(), Arguments(p, m, c, test: true))
@@ -60,14 +60,14 @@ static class Encoder
                 using var proc = Process.Start(psi)!;
                 var errTask = proc.StandardError.ReadToEndAsync();
                 _ = proc.StandardOutput.ReadToEndAsync();
-                if (!proc.WaitForExit(15000)) { proc.Kill(true); Log.Write(what + "nereaguje"); continue; }
+                if (!proc.WaitForExit(15000)) { proc.Kill(true); Log.Write(what + L.T("nereaguje", "not responding")); continue; }
                 if (proc.ExitCode == 0) { Log.Write(what + "OK"); return p; }
                 string err = errTask.Result.Trim();
-                Log.Write(what + "nefunguje" + (err.Length > 0 ? $" ({FirstLine(err)})" : ""));
+                Log.Write(what + L.T("nefunguje", "not working") + (err.Length > 0 ? $" ({FirstLine(err)})" : ""));
             }
             catch (Exception e)
             {
-                Log.Write(what + $"chyba: {e.Message}");
+                Log.Write(what + L.T($"chyba: {e.Message}", $"error: {e.Message}"));
                 if (e is System.ComponentModel.Win32Exception) return null; // ffmpeg missing
             }
         }

@@ -52,15 +52,35 @@ sealed class Engine
         stopSource?.Cancel();
         thread?.Join(5000);
         thread = null;
-        Set(EngineState.Stopped, "Zastaveno");
+        Set(EngineState.Stopped, () => L.T("Zastaveno", "Stopped"));
     }
 
-    void Set(EngineState state, string text)
+    EngineState lastState = EngineState.Working;
+    Func<string>? lastText;
+    Func<string>? lastInfo;
+
+    void Set(EngineState state, Func<string> text)
     {
-        if (text == lastStatus) return;
-        lastStatus = text;
-        Log.Write(text);
-        StateChanged?.Invoke(state, text);
+        string t = text();
+        if (t == lastStatus) return;
+        lastStatus = t;
+        lastState = state;
+        lastText = text;
+        Log.Write(t);
+        StateChanged?.Invoke(state, t);
+    }
+
+    void Info(Func<string> text)
+    {
+        lastInfo = text;
+        InfoChanged?.Invoke(text());
+    }
+
+    /// <summary>Sends the current status and info again (after the language changed).</summary>
+    public void Refresh()
+    {
+        if (lastText != null) StateChanged?.Invoke(lastState, lastText());
+        if (lastInfo != null) InfoChanged?.Invoke(lastInfo());
     }
 
     void Run(CancellationToken stop)
@@ -68,20 +88,20 @@ sealed class Engine
         try { RunInner(stop); }
         catch (Exception e) when (!stop.IsCancellationRequested)
         {
-            Set(EngineState.Error, $"Chyba: {e.Message}");
+            Set(EngineState.Error, () => L.T($"Chyba: {e.Message}", $"Error: {e.Message}"));
         }
         catch { /* stopping */ }
     }
 
     void RunInner(CancellationToken stop)
     {
-        Set(EngineState.Working, "Připravuji…");
+        Set(EngineState.Working, () => L.T("Připravuji…", "Preparing…"));
 
         // 1) Find the display. If Windows shows only the laptop screen, switch to "Extend".
         var monitors = Monitors.List();
         if (config.AutoExtend && Monitors.PickDefault(monitors) == null)
         {
-            Log.Write("Přepínám Windows na „Rozšířit tyto displeje“…");
+            Log.Write(L.T("Přepínám Windows na „Rozšířit tyto displeje“…", "Switching Windows to “Extend these displays”…"));
             if (DisplayTopology.Extend())
             {
                 for (int i = 0; i < 20 && Monitors.PickDefault(monitors) == null; i++)
@@ -91,7 +111,7 @@ sealed class Engine
                 }
                 if (Monitors.PickDefault(monitors) != null) SwitchedTopology = true;
             }
-            else Log.Write("Přepnutí se nepovedlo, stiskněte Win + P › Rozšířit.");
+            else Log.Write(L.T("Přepnutí se nepovedlo, stiskněte Win + P › Rozšířit.", "Switching failed, press Win + P › Extend."));
         }
         foreach (var m in monitors) Log.Write("Monitor: " + m);
 
@@ -99,14 +119,14 @@ sealed class Engine
                               ?? Monitors.PickDefault(monitors);
         if (target == null)
         {
-            Set(EngineState.Error, "Nenašel jsem druhý monitor. Zkontrolujte Virtual Display Driver a Win + P › Rozšířit.");
+            Set(EngineState.Error, () => L.T("Nenašel jsem druhý monitor. Zkontrolujte Virtual Display Driver a Win + P › Rozšířit.", "No second display found. Check Virtual Display Driver and Win + P › Extend."));
             return;
         }
 
         // Put the iPad display on the chosen side of the laptop screen.
         if (config.IpadOnRight is bool wantRight && DisplayLayout.IsRight(target) != wantRight)
         {
-            Log.Write(wantRight ? "Přesouvám iPad vpravo od laptopu…" : "Přesouvám iPad vlevo od laptopu…");
+            Log.Write(wantRight ? L.T("Přesouvám iPad vpravo od laptopu…", "Moving the iPad to the right of the laptop…") : L.T("Přesouvám iPad vlevo od laptopu…", "Moving the iPad to the left of the laptop…"));
             if (DisplayLayout.Place(target, wantRight))
             {
                 for (int i = 0; i < 10; i++)
@@ -117,7 +137,7 @@ sealed class Engine
                     if (moved != null && DisplayLayout.IsRight(moved) == wantRight) { target = moved; break; }
                 }
             }
-            else Log.Write("Přesunutí se nepovedlo, přetáhněte monitor v Nastavení › Systém › Obrazovka.");
+            else Log.Write(L.T("Přesunutí se nepovedlo, přetáhněte monitor v Nastavení › Systém › Obrazovka.", "Moving failed, drag the display in Settings › System › Display."));
         }
         SideChanged?.Invoke(DisplayLayout.IsRight(target));
 
@@ -125,21 +145,21 @@ sealed class Engine
         Encoder.Profile? profile = Encoder.All.FirstOrDefault(p => p.Name == config.Encoder);
         if (profile == null)
         {
-            Set(EngineState.Working, "Vybírám nejrychlejší kodér pro tento počítač…");
+            Set(EngineState.Working, () => L.T("Vybírám nejrychlejší kodér pro tento počítač…", "Choosing the fastest encoder for this PC…"));
             profile = Encoder.Detect(target, config);
             if (profile == null)
             {
-                Set(EngineState.Error, "Žádný kodér nefunguje. Je vedle programu soubor ffmpeg.exe?");
+                Set(EngineState.Error, () => L.T("Žádný kodér nefunguje. Je vedle programu soubor ffmpeg.exe?", "No encoder works. Is ffmpeg.exe next to the program?"));
                 return;
             }
             config.Encoder = profile.Name;
             config.Save();
         }
-        InfoChanged?.Invoke($"Monitor {target.Width} × {target.Height} · kodér {profile.Description} · {config.Fps} fps · {config.BitrateMbps} Mbit/s");
+        Info(() => L.T($"Monitor {target.Width} × {target.Height} · kodér {profile.Description} · {config.Fps} fps · {config.BitrateMbps} Mbit/s", $"Display {target.Width} × {target.Height} · encoder {profile.Description} · {config.Fps} fps · {config.BitrateMbps} Mbit/s"));
 
         if (ip == null && !Usbmux.ServiceAvailable())
         {
-            Set(EngineState.Error, "Chybí služba Apple Mobile Device. Nainstalujte iTunes z webu Applu a restartujte PC.");
+            Set(EngineState.Error, () => L.T("Chybí služba Apple Mobile Device. Nainstalujte iTunes z webu Applu a restartujte PC.", "Apple Mobile Device service is missing. Install iTunes from Apple's website and restart the PC."));
             return;
         }
 
@@ -148,7 +168,7 @@ sealed class Engine
         {
             Socket? socket = null;
             try { socket = ip != null ? ConnectTcp(ip) : ConnectUsb(); }
-            catch (Exception e) { Set(EngineState.Waiting, $"Chyba připojení: {e.Message}"); }
+            catch (Exception e) { Set(EngineState.Waiting, () => L.T($"Chyba připojení: {e.Message}", $"Connection error: {e.Message}")); }
 
             if (socket == null)
             {
@@ -156,13 +176,13 @@ sealed class Engine
                 continue;
             }
 
-            Set(EngineState.Streaming, "Připojeno – iPad zobrazuje obraz");
+            Set(EngineState.Streaming, () => L.T("Připojeno – iPad zobrazuje obraz", "Connected – the iPad is showing the picture"));
             try { RunSession(socket, target, profile, stop); }
-            catch (Exception e) { Log.Write($"Spojení skončilo: {e.Message}"); }
+            catch (Exception e) { Log.Write(L.T($"Spojení skončilo: {e.Message}", $"Connection ended: {e.Message}")); }
             finally { socket.Dispose(); }
             Log.Statistics("");
             if (stop.IsCancellationRequested) return;
-            Set(EngineState.Waiting, "iPad odpojen, čekám na nové připojení…");
+            Set(EngineState.Waiting, () => L.T("iPad odpojen, čekám na nové připojení…", "iPad disconnected, waiting for it to reconnect…"));
             if (stop.WaitHandle.WaitOne(500)) return;
         }
     }
@@ -172,7 +192,7 @@ sealed class Engine
         var devices = Usbmux.ListDevices().Where(d => d.ConnectionType == "USB").ToList();
         if (devices.Count == 0)
         {
-            Set(EngineState.Waiting, "Připojte iPad kabelem a odemkněte ho");
+            Set(EngineState.Waiting, () => L.T("Připojte iPad kabelem a odemkněte ho", "Connect the iPad with a cable and unlock it"));
             return null;
         }
         foreach (var d in devices)
@@ -180,7 +200,7 @@ sealed class Engine
             var s = Usbmux.Connect(d.Id, IpadPort);
             if (s != null) return s;
         }
-        Set(EngineState.Waiting, "iPad je připojený – otevřete na něm aplikaci Monitor");
+        Set(EngineState.Waiting, () => L.T("iPad je připojený – otevřete na něm aplikaci Monitor", "iPad connected – open the Monitor app on it"));
         return null;
     }
 
@@ -190,13 +210,13 @@ sealed class Engine
         try
         {
             var task = s.ConnectAsync(IPAddress.Parse(address), IpadPort);
-            if (!task.Wait(2000)) { s.Dispose(); Set(EngineState.Waiting, $"Čekám na iPad ({address}) – otevřete aplikaci Monitor"); return null; }
+            if (!task.Wait(2000)) { s.Dispose(); Set(EngineState.Waiting, () => L.T($"Čekám na iPad ({address}) – otevřete aplikaci Monitor", $"Waiting for the iPad ({address}) – open the Monitor app")); return null; }
             return s;
         }
         catch
         {
             s.Dispose();
-            Set(EngineState.Waiting, $"Čekám na iPad ({address}) – otevřete aplikaci Monitor");
+            Set(EngineState.Waiting, () => L.T($"Čekám na iPad ({address}) – otevřete aplikaci Monitor", $"Waiting for the iPad ({address}) – open the Monitor app"));
             return null;
         }
     }
@@ -266,6 +286,6 @@ sealed class Engine
         inputTask.Wait(3000);
         videoThread.Join(3000);
         if (ffmpeg.HasExited && ffmpeg.ExitCode != 0 && ffmpeg.ExitCode != -1 && !stop.IsCancellationRequested)
-            Log.Write($"ffmpeg skončil s kódem {ffmpeg.ExitCode}");
+            Log.Write(L.T($"ffmpeg skončil s kódem {ffmpeg.ExitCode}", $"ffmpeg exited with code {ffmpeg.ExitCode}"));
     }
 }
